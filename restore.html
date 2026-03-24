@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Archive <span class="text-gradient">Restoration</span></h1>
+    <p>Recover original data from CompressX archives (.zip).</p>
+</div>
+
+<div class="workspace-grid single-col">
+    <div class="card upload-card">
+        <div class="drop-content">
+            <div class="icon">🔓</div>
+            <h3>Select Archive to Restore</h3>
+            <p>Upload the .zip file you downloaded earlier</p>
+            <input type="file" id="restore-upload" accept=".zip" hidden>
+            <button class="primary-btn" onclick="document.getElementById('restore-upload').click()">Browse
+                Archive</button>
+        </div>
+        <div id="restore-status" style="margin-top: 2rem; display:none;">
+            <div class="loader-container">
+                <div class="loader"></div>
+                <p>Restoring bitstream patterns...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('restore-upload').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const status = document.getElementById('restore-status');
+        status.style.display = 'block';
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const response = await fetch('/api/decompress', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (response.ok) {
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = "restored_" + file.name.replace(".zip", "");
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                alert("Restoration successful! Your file is opening...");
+            } else {
+                const err = await response.json();
+                alert("Error: " + err.error);
+            }
+        } catch (err) {
+            alert("Connection error occurred during restoration.");
+        } finally {
+            status.style.display = 'none';
+        }
+    });
+</script>
+{% endblock %}

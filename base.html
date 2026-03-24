@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CompressX | Precision Data Compression</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Inter:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    {% block head %}{% endblock %}
+</head>
+
+<body>
+    <div class="bg-glow"></div>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="logo">Compress<span>X</span></a>
+            <div class="nav-links">
+                <a href="/text">Text</a>
+                <a href="/file">Files</a>
+                <a href="/image">Images</a>
+                <a href="/restore" title="Open compressed files">Restore</a>
+                <a href="/dashboard">Dashboard</a>
+                <a href="/admin" class="admin-link">Admin</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="content-wrapper">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <p>&copy; 2026 CompressX Architecture. All rights reserved.</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+
+</html>

@@ -1,0 +1,12 @@
+[
+  {"id": 1, "name": "Antigravity", "role": "AI Assistant", "version": "2.0", "status": "active"},
+  {"id": 2, "name": "CompressX", "role": "Platform", "version": "1.5", "status": "stable"},
+  {"id": 3, "name": "Huffman", "role": "Algorithm", "version": "1952", "status": "legacy"},
+  {"id": 4, "name": "LZ77", "role": "Algorithm", "version": "1977", "status": "legacy"},
+  {"id": 5, "name": "Pillow", "role": "Library", "version": "10.0", "status": "active"},
+  {"id": 6, "name": "Flask", "role": "Framework", "version": "3.0", "status": "active"},
+  {"id": 7, "name": "D3.js", "role": "Visualization", "version": "7.8", "status": "active"},
+  {"id": 8, "name": "Antigravity", "role": "AI Assistant", "version": "2.0", "status": "active"},
+  {"id": 9, "name": "CompressX", "role": "Platform", "version": "1.5", "status": "stable"},
+  {"id": 10, "name": "Huffman", "role": "Algorithm", "version": "1952", "status": "legacy"}
+]

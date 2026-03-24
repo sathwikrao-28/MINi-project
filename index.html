@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+    <div class="badge animate-fade-down">Multi-Algorithm Platform</div>
+    <h1 class="animate-fade-down">Unified Data <span class="text-gradient">Compression</span></h1>
+    <p class="subtitle animate-fade-up">A industrial-grade platform for text, images, and raw binary data using
+        optimized Huffman and Lempel-Ziv modeling.</p>
+</section>
+
+<div class="action-grid animate-fade-in">
+    <a href="/text" class="action-card">
+        <div class="card-icon">✍️</div>
+        <h3>Text Compression</h3>
+        <p>Input strings and visualize algorithm logic step-by-step.</p>
+        <span class="btn-text">Get Started →</span>
+    </a>
+
+    <a href="/file" class="action-card">
+        <div class="card-icon">📁</div>
+        <h3>File Compression</h3>
+        <p>Lossless compression for PDF, DOCX, and binary files.</p>
+        <span class="btn-text">Upload Files →</span>
+    </a>
+
+    <a href="/image" class="action-card">
+        <div class="card-icon">🖼️</div>
+        <h3>Image Processing</h3>
+        <p>Optimize JPG/PNG sizing with real-time before/after compare.</p>
+        <span class="btn-text">Process Images →</span>
+    </a>
+</div>
+
+<section class="performance-stats card animate-fade-in" style="margin-top: 3rem;">
+    <div class="stats-header">
+        <h2>Live Platform Performance</h2>
+    </div>
+    <div class="stats-row" id="platform-stats">
+        <div class="stat-item">
+            <span class="stat-label">Total Processed</span>
+            <span class="stat-value" id="total-comp">-</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">Avg. Ratio</span>
+            <span class="stat-value highlight" id="avg-ratio">-</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">Data Saved</span>
+            <span class="stat-value" id="data-saved">-</span>
+        </div>
+    </div>
+</section>
+{% endblock %}

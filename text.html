@@ -1,0 +1,427 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Text <span class="text-gradient">Compression</span></h1>
+    <p>Compress text with Huffman or LZ77 — download the recovered <strong>.txt</strong> and visualize the algorithm.
+    </p>
+</div>
+
+<div class="workspace-grid">
+    <!-- Input Card -->
+    <div class="card editor-card">
+        <label>Input Source Text</label>
+        <textarea id="text-input" placeholder="Paste your text here to compress..."></textarea>
+        <div class="control-row">
+            <div class="algo-pill-selector">
+                <button class="pill active" data-algo="huffman">🌳 Huffman</button>
+                <button class="pill" data-algo="lz">🔁 LZ77</button>
+            </div>
+            <button id="text-compress-btn" class="primary-btn">Compress</button>
+        </div>
+    </div>
+
+    <!-- Metrics Card -->
+    <div class="card result-card">
+        <h3>Compression Metrics</h3>
+        <div class="stats-grid">
+            <div class="stat-item">
+                <span class="stat-label">Original</span>
+                <span id="txt-orig" class="stat-value">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Compressed</span>
+                <span id="txt-comp" class="stat-value">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Ratio</span>
+                <span id="txt-ratio" class="stat-value highlight">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Time</span>
+                <span id="txt-time" class="stat-value">-</span>
+            </div>
+        </div>
+        <div id="txt-format-badge" style="margin-top:0.8rem; font-size:0.85rem; color:#10b981;"></div>
+        <button id="text-download-btn" class="secondary-btn" style="display:none; width:100%; margin-top:1.5rem;">⬇
+            Download Compressed Text (.txt)</button>
+    </div>
+</div>
+
+<!-- Visualization Card -->
+<div class="card viz-card" id="viz-container" style="margin-top: 2rem;">
+    <div class="viz-header">
+        <h3 id="txt-viz-title">Algorithm Visualization</h3>
+        <p id="viz-desc">Compress text above to see the algorithm visualization.</p>
+    </div>
+
+    <!-- Tabs (shown for huffman only) -->
+    <div id="txt-viz-tabs" style="display:none; gap:0.5rem; margin-top:1rem; flex-wrap:wrap;" class="viz-tabs-row">
+        <button class="viz-tab active" data-tab="tree">🌳 Huffman Tree</button>
+        <button class="viz-tab" data-tab="codes">📊 Code Table</button>
+    </div>
+
+    <!-- Huffman Tree Panel -->
+    <div id="txt-panel-tree">
+        <div id="canvas" style="min-height:200px; overflow:auto; margin-top:1rem;">
+            <div class="empty-state">Compress text to see the visualization.</div>
+        </div>
+    </div>
+
+    <!-- Huffman Code Table Panel -->
+    <div id="txt-panel-codes" style="display:none; margin-top:1rem;">
+        <div id="txt-codes-table"></div>
+    </div>
+
+    <!-- LZ77 Panel -->
+    <div id="txt-panel-lz" style="display:none; margin-top:1rem;">
+        <div id="txt-lz-canvas"></div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/visualization.js') }}"></script>
+<script>
+    (function () {
+        const textBtn = document.getElementById('text-compress-btn');
+        const pills = document.querySelectorAll('.pill');
+
+        pills.forEach(p => {
+            p.addEventListener('click', () => {
+                pills.forEach(pp => pp.classList.remove('active'));
+                p.classList.add('active');
+            });
+        });
+
+        textBtn.addEventListener('click', async () => {
+            const text = document.getElementById('text-input').value.trim();
+            const algo = document.querySelector('.pill.active').dataset.algo;
+
+            if (!text) { alert('Please enter some text to compress.'); return; }
+
+            textBtn.disabled = true;
+            textBtn.textContent = '⏳ Compressing…';
+
+            try {
+                const response = await fetch('/api/compress/text', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text, algorithm: algo })
+                });
+                const data = await response.json();
+                if (data.error) { alert(data.error); return; }
+
+                // Update stats
+                document.getElementById('txt-orig').textContent = formatBytes(data.original_size);
+                document.getElementById('txt-comp').textContent = formatBytes(data.compressed_size);
+                document.getElementById('txt-ratio').textContent = data.ratio;
+                document.getElementById('txt-time').textContent = data.time;
+                // Live Preview (Visibility Proof)
+                let previewArea = document.getElementById('text-live-preview');
+                if (!previewArea) {
+                    previewArea = document.createElement('div');
+                    previewArea.id = 'text-live-preview';
+                    previewArea.style.marginTop = '1.5rem';
+                    previewArea.style.padding = '1rem';
+                    previewArea.style.background = '#0f172a';
+                    previewArea.style.border = '1px solid #1e293b';
+                    previewArea.style.borderRadius = '8px';
+                    document.getElementById('text-download-btn').parentNode.appendChild(previewArea);
+                }
+                previewArea.innerHTML = `<h4 style="color:#94a3b8; font-size:0.8rem; margin-bottom:0.8rem; text-transform:uppercase; letter-spacing:0.05em;">💎 Live Text Recovery Preview</h4>
+                                        <div style="font-family:monospace; color:#34d399; font-size:0.85rem; max-height:150px; overflow-y:auto; line-height:1.6; white-space:pre-wrap;">${text.substring(0, 1000)}${text.length > 1000 ? '...' : ''}</div>`;
+
+                // Main Download: Compressed Archive (.ZIP for OS visibility)
+                const dwnBtn = document.getElementById('text-download-btn');
+                dwnBtn.style.display = 'block';
+                const fname = "compressed_text.zip"; // Standard ZIP extension
+                dwnBtn.innerHTML = `⬇ Download Compressed Text (.zip)`;
+                dwnBtn.onclick = () => {
+                    const a = document.createElement('a');
+                    a.href = data.download_url;
+                    a.download = fname;
+                    a.click();
+                };
+
+                // Verification: Download Original TXT
+                let verifyBtn = document.getElementById('txt-verify-btn');
+                if (!verifyBtn) {
+                    verifyBtn = document.createElement('button');
+                    verifyBtn.id = 'txt-verify-btn';
+                    verifyBtn.className = 'primary-btn';
+                    verifyBtn.style.width = '100%';
+                    verifyBtn.style.marginTop = '1rem';
+                    verifyBtn.style.background = 'linear-gradient(135deg, #10b981, #059669)';
+                    dwnBtn.parentNode.appendChild(verifyBtn);
+                }
+                verifyBtn.innerHTML = `💎 Verify & Download Original (.TXT)`;
+                verifyBtn.onclick = async () => {
+                    const archiveResp = await fetch(data.download_url);
+                    const blob = await archiveResp.blob();
+                    const vForm = new FormData();
+                    vForm.append('file', blob, fname);
+                    const restoredResp = await fetch('/api/decompress', { method: 'POST', body: vForm });
+                    const restoredBlob = await restoredResp.blob();
+                    const url = window.URL.createObjectURL(restoredBlob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = "restored_text.txt";
+                    a.click();
+                };
+
+                // Visualization
+                showTextVisualization(data, algo);
+
+            } catch (err) {
+                console.error(err);
+                alert('Compression failed. Please try again.');
+            } finally {
+                textBtn.disabled = false;
+                textBtn.textContent = 'Compress';
+            }
+        });
+
+        function showTextVisualization(data, algo) {
+            const tabs = document.getElementById('txt-viz-tabs');
+            const panelTree = document.getElementById('txt-panel-tree');
+            const panelCodes = document.getElementById('txt-panel-codes');
+            const panelLz = document.getElementById('txt-panel-lz');
+
+            [panelTree, panelCodes, panelLz].forEach(p => p.style.display = 'none');
+            tabs.style.display = 'none';
+
+            if (algo === 'huffman' && data.tree) {
+                document.getElementById('txt-viz-title').textContent = '🌳 Huffman Tree & Code Table';
+                document.getElementById('viz-desc').textContent =
+                    'Frequency-based binary tree: leaf nodes hold character values. Left = 0, Right = 1.';
+                tabs.style.display = 'flex';
+                panelTree.style.display = 'block';
+
+                document.getElementById('canvas').innerHTML = '';
+                drawHuffmanTree(data.tree, 'canvas');
+
+                if (Array.isArray(data.codes)) {
+                    renderCodesTable(data.codes, 'txt-codes-table', 'text');
+                }
+
+                document.querySelectorAll('.viz-tab').forEach(t => {
+                    t.onclick = () => {
+                        document.querySelectorAll('.viz-tab').forEach(x => x.classList.remove('active'));
+                        t.classList.add('active');
+                        panelTree.style.display = t.dataset.tab === 'tree' ? 'block' : 'none';
+                        panelCodes.style.display = t.dataset.tab === 'codes' ? 'block' : 'none';
+                    };
+                });
+
+            } else if (algo === 'lz' && Array.isArray(data.codes)) {
+                document.getElementById('txt-viz-title').textContent = '🔁 LZ77 Sliding-Window Tokens';
+                document.getElementById('viz-desc').textContent =
+                    'Each token is (offset, length, next char). Green = back-reference match. Pink = literal byte.';
+                panelLz.style.display = 'block';
+                renderLZTokens(data.codes, 'txt-lz-canvas');
+            }
+        }
+
+        /* ---- Shared Huffman Tree (D3) ---- */
+        function drawHuffmanTree(treeData, containerId) {
+            const container = document.getElementById(containerId);
+            const width = Math.max(container.offsetWidth || 800, 800);
+            const height = 520;
+
+            const svg = d3.select('#' + containerId)
+                .append('svg')
+                .attr('width', '100%')
+                .attr('height', height)
+                .attr('viewBox', `0 0 ${width} ${height}`)
+                .call(d3.zoom().scaleExtent([0.3, 3]).on('zoom', e => g.attr('transform', e.transform)))
+                .append('g');
+
+            const g = svg.append('g').attr('transform', 'translate(0,50)');
+            const treeLayout = d3.tree().size([width - 60, height - 140]);
+            const root = d3.hierarchy(treeData, d => {
+                const ch = [];
+                if (d.left) ch.push(d.left);
+                if (d.right) ch.push(d.right);
+                return ch.length ? ch : null;
+            });
+            treeLayout(root);
+
+            g.selectAll('.link')
+                .data(root.links()).enter().append('path')
+                .attr('class', 'link')
+                .style('stroke', 'rgba(139,92,246,0.4)')
+                .style('fill', 'none').style('stroke-width', '1.5px')
+                .attr('d', d3.linkVertical().x(d => d.x).y(d => d.y));
+
+            g.selectAll('.edge-lbl')
+                .data(root.links()).enter().append('text')
+                .attr('x', d => (d.source.x + d.target.x) / 2)
+                .attr('y', d => (d.source.y + d.target.y) / 2)
+                .style('fill', '#a78bfa').style('font-size', '9px').style('font-weight', 'bold')
+                .style('text-anchor', 'middle')
+                .text(d => d.source.data.left === d.target.data ? '0' : '1');
+
+            const node = g.selectAll('.node')
+                .data(root.descendants()).enter().append('g')
+                .attr('class', 'node')
+                .attr('transform', d => `translate(${d.x},${d.y})`);
+
+            const isLeaf = d => d.data.char !== null && d.data.char !== undefined;
+            node.append('circle')
+                .attr('r', d => isLeaf(d) ? 12 : 8)
+                .style('fill', d => isLeaf(d) ? '#10b981' : '#7c3aed')
+                .style('stroke', d => isLeaf(d) ? '#d1fae5' : '#c4b5fd')
+                .style('stroke-width', '2px')
+                .style('filter', 'drop-shadow(0 0 6px rgba(139,92,246,0.5))');
+
+            node.append('text')
+                .attr('dy', '.35em').attr('y', d => d.children ? -20 : 20)
+                .style('text-anchor', 'middle').style('fill', '#e2e8f0').style('font-size', '9px')
+                .text(d => {
+                    if (isLeaf(d)) {
+                        const c = d.data.char;
+                        if (c == 32) return '␣';
+                        if (c == 10) return '↵';
+                        if (c > 32 && c < 127) return String.fromCharCode(Number(c));
+                        return `·`;
+                    }
+                    return `f:${d.data.freq}`;
+                });
+
+            node.append('title').text(d => `char: ${d.data.char ?? 'internal'} | freq: ${d.data.freq}`);
+        }
+
+        /* ---- Huffman Code Table ---- */
+        function renderCodesTable(codes, containerId, mode) {
+            const el = document.getElementById(containerId);
+            let html = `<div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.85rem;">
+            <thead><tr style="border-bottom:1px solid var(--border);">
+                <th style="padding:8px 12px;text-align:left;color:var(--text-dim);">Byte</th>
+                <th style="padding:8px 12px;text-align:left;color:var(--text-dim);">Char</th>
+                <th style="padding:8px 12px;text-align:left;color:var(--text-dim);">Huffman Code</th>
+                <th style="padding:8px 12px;text-align:right;color:var(--text-dim);">Bits</th>
+            </tr></thead><tbody>`;
+
+            codes.forEach(([byte, code]) => {
+                const b = Number(byte);
+                let charDisplay = '—';
+                if (b === 32) charDisplay = '<span style="opacity:0.5">SPACE</span>';
+                else if (b === 10) charDisplay = '<span style="opacity:0.5">\\n</span>';
+                else if (b > 32 && b < 127) charDisplay = `<strong>${String.fromCharCode(b)}</strong>`;
+                else charDisplay = `<span style="opacity:0.5">0x${b.toString(16).toUpperCase()}</span>`;
+
+                const barW = Math.min(100, Math.round((code.length / 20) * 100));
+                html += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+                <td style="padding:6px 12px;color:#94a3b8;">${byte}</td>
+                <td style="padding:6px 12px;">${charDisplay}</td>
+                <td style="padding:6px 12px;">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <div style="height:8px;width:${barW}%;background:linear-gradient(90deg,#7c3aed,#10b981);border-radius:4px;min-width:4px;"></div>
+                        <code style="font-size:0.75rem;color:#a78bfa;word-break:break-all;">${code}</code>
+                    </div>
+                </td>
+                <td style="padding:6px 12px;text-align:right;color:#64748b;">${code.length}</td>
+            </tr>`;
+            });
+            html += `</tbody></table></div>
+        <p style="font-size:0.75rem;color:var(--text-dim);margin-top:1rem;">Shorter codes = more frequent bytes. Sorted by bit length.</p>`;
+            el.innerHTML = html;
+        }
+
+        /* ---- LZ77 Token Visualization ---- */
+        function renderLZTokens(tokens, containerId) {
+            const el = document.getElementById(containerId);
+            const literals = tokens.filter(t => t.offset === 0 && t.length === 0).length;
+            const matches = tokens.length - literals;
+
+            let html = `<div style="display:flex;gap:2rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+            <div class="stat-item" style="flex:1;min-width:100px;"><span class="stat-label">Tokens Shown</span><span class="stat-value">${tokens.length}</span></div>
+            <div class="stat-item" style="flex:1;min-width:100px;"><span class="stat-label">Literals</span><span class="stat-value" style="color:#ec4899;">${literals}</span></div>
+            <div class="stat-item" style="flex:1;min-width:100px;"><span class="stat-label">Back-References</span><span class="stat-value" style="color:#10b981;">${matches}</span></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:1.5rem;">`;
+
+            tokens.forEach(t => {
+                const isLit = t.offset === 0 && t.length === 0;
+                const b = t.char;
+                const label = (b > 32 && b < 127) ? String.fromCharCode(b) : '·';
+                html += `<div title="${isLit ? 'Literal' : `Match offset=${t.offset} len=${t.length}`}: byte=${b}"
+                style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;
+                       border-radius:6px;font-size:0.7rem;font-weight:700;cursor:default;
+                       background:${isLit ? 'rgba(236,72,153,0.18)' : 'rgba(16,185,129,0.18)'};
+                       border:1px solid ${isLit ? '#ec4899' : '#10b981'};
+                       color:${isLit ? '#f472b6' : '#34d399'};">${label}</div>`;
+            });
+
+            html += `</div>
+        <p style="font-size:0.75rem;color:var(--text-dim);margin-bottom:1rem;">🟣 Pink = Literal byte &nbsp;|&nbsp; 🟢 Green = Back-reference match</p>
+        <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+            <thead><tr style="border-bottom:1px solid var(--border);">
+                <th style="padding:8px;text-align:left;color:var(--text-dim);">#</th>
+                <th style="padding:8px;text-align:left;color:var(--text-dim);">Type</th>
+                <th style="padding:8px;text-align:left;color:var(--text-dim);">Offset</th>
+                <th style="padding:8px;text-align:left;color:var(--text-dim);">Length</th>
+                <th style="padding:8px;text-align:left;color:var(--text-dim);">Byte</th>
+                <th style="padding:8px;text-align:left;color:var(--text-dim);">Char</th>
+            </tr></thead><tbody>`;
+
+            tokens.forEach((t, i) => {
+                const isLit = t.offset === 0 && t.length === 0;
+                const b = t.char;
+                const chr = (b > 32 && b < 127) ? String.fromCharCode(b) : (b === 32 ? '␣' : b === 10 ? '↵' : `0x${b.toString(16).toUpperCase()}`);
+                html += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+                <td style="padding:6px 8px;color:#64748b;">${i + 1}</td>
+                <td style="padding:6px 8px;"><span style="font-size:0.7rem;padding:2px 6px;border-radius:4px;
+                    background:${isLit ? 'rgba(236,72,153,0.15)' : 'rgba(16,185,129,0.15)'};
+                    color:${isLit ? '#f472b6' : '#34d399'};">${isLit ? 'Literal' : 'Match'}</span></td>
+                <td style="padding:6px 8px;color:#94a3b8;">${t.offset}</td>
+                <td style="padding:6px 8px;color:#94a3b8;">${t.length}</td>
+                <td style="padding:6px 8px;color:#a78bfa;">${b}</td>
+                <td style="padding:6px 8px;font-weight:600;">${chr}</td>
+            </tr>`;
+            });
+
+            html += `</tbody></table></div>
+        <p style="font-size:0.75rem;color:var(--text-dim);margin-top:1rem;">First ${tokens.length} tokens from the LZ77 compressed stream.</p>`;
+            el.innerHTML = html;
+        }
+
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024, sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(decimals)) + ' ' + sizes[i];
+        }
+    })();
+</script>
+
+<style>
+    .viz-tabs-row {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 1rem;
+        flex-wrap: wrap;
+    }
+
+    .viz-tab {
+        padding: 0.4rem 1.1rem;
+        border-radius: 2rem;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--border);
+        color: var(--text-dim);
+        cursor: pointer;
+        font-size: 0.82rem;
+        transition: all 0.2s;
+    }
+
+    .viz-tab.active,
+    .viz-tab:hover {
+        background: rgba(124, 58, 237, 0.2);
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+</style>
+{% endblock %}

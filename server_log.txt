@@ -1,0 +1,93 @@
+ * Serving Flask app 'app'
+ * Debug mode: on
+[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5001
+ * Running on http://192.168.1.182:5001
+[33mPress CTRL+C to quit[0m
+127.0.0.1 - - [23/Mar/2026 19:28:12] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:28:12] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:28:12] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:28:12] "[33mGET /api/admin/stats HTTP/1.1[0m" 404 -
+127.0.0.1 - - [23/Mar/2026 19:29:03] "GET /file HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:29:03] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:29:03] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:29:03] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:29:19] "POST /api/compress/file HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:29:19] "GET /static/uploads/view_1774274359_2-1%20DM%20-%20UNIT-1.pdf HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:29:34] "GET /image HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:29:34] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:29:34] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:29:34] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:30:02] "POST /api/compress/image HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:30:02] "GET /static/uploads/view_1774274402_2018-mercedes-amg-g-63-front-lx-2880x1800%202.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:30:29] "POST /api/compress/image HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:30:29] "GET /static/uploads/view_1774274429_2018-mercedes-amg-g-63-front-lx-2880x1800%202.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:30:34] "GET /text HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:30:34] "GET /text HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:30:34] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:30:34] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:30:34] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:30:41] "POST /api/compress/text HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:31:20] "POST /api/compress/text HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:31:27] "GET /text HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:31:27] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:31:27] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:31:27] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:31:28] "GET /text HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 19:31:28] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:31:28] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 19:31:28] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 21:25:07] "GET /text HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 21:25:08] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 21:25:08] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 21:25:08] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 21:25:08] "[33mGET /apple-touch-icon-precomposed.png HTTP/1.1[0m" 404 -
+127.0.0.1 - - [23/Mar/2026 21:25:08] "[33mGET /apple-touch-icon.png HTTP/1.1[0m" 404 -
+127.0.0.1 - - [23/Mar/2026 21:25:08] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
+127.0.0.1 - - [23/Mar/2026 22:41:04] "POST /api/compress/text HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:41:08] "GET /static/uploads/compressed_1774285864_text.zip HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:41:56] "GET /file HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:41:57] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:41:57] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:41:57] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:42:10] "POST /api/compress/file HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:42:10] "GET /static/uploads/view_1774285930_Basepaper.pdf HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:42:27] "POST /api/compress/file HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:42:27] "GET /static/uploads/view_1774285947_Basepaper.pdf HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:42:31] "GET /file HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:42:31] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:42:31] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:42:31] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:42:43] "POST /api/compress/file HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:42:43] "GET /static/uploads/view_1774285963_Basepaper.pdf HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:42:48] "GET /image HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:42:48] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:42:48] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:42:48] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:42:58] "POST /api/compress/image HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:42:58] "GET /static/uploads/view_1774285978_aaa.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:43:03] "GET /image HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:43:03] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:43:03] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:43:03] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:43:17] "POST /api/compress/image HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:43:17] "GET /static/uploads/view_1774285997_2018-mercedes-amg-g-63-front-lx-2880x1800%202.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:43:27] "GET /image HTTP/1.1" 200 -
+127.0.0.1 - - [23/Mar/2026 22:43:27] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:43:27] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [23/Mar/2026 22:43:27] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [24/Mar/2026 08:44:28] "GET /image HTTP/1.1" 200 -
+127.0.0.1 - - [24/Mar/2026 08:44:28] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [24/Mar/2026 08:44:28] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [24/Mar/2026 08:44:28] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [24/Mar/2026 08:44:31] "GET /image HTTP/1.1" 200 -
+127.0.0.1 - - [24/Mar/2026 08:44:31] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [24/Mar/2026 08:44:31] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+127.0.0.1 - - [24/Mar/2026 08:44:31] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [24/Mar/2026 08:44:33] "GET /image HTTP/1.1" 200 -
+127.0.0.1 - - [24/Mar/2026 08:44:33] "[36mGET /static/js/visualization.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [24/Mar/2026 08:44:33] "[36mGET /static/js/main.js HTTP/1.1[0m" 304 -
+127.0.0.1 - - [24/Mar/2026 08:44:33] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -
+/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/multiprocessing/resource_tracker.py:216: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '

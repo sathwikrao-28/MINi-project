@@ -1,0 +1,9 @@
+Data compression is the process of encoding information using fewer bits than the original representation. 
+Lossless compression reduces bits by identifying and eliminating statistical redundancy. 
+No information is lost in lossless compression. 
+Huffman coding is an algorithm used for lossless data compression. 
+The algorithm’s output can be viewed as a variable-length code table for encoding a source symbol. 
+The algorithm derives this table from the estimated probability or frequency of occurrence for each possible value of the source symbol. 
+LZ77 and LZ78 are the two lossless data compression algorithms published in papers by Abraham Lempel and Jacob Ziv in 1977 and 1978. 
+They are also known as LZ1 and LZ2 respectively. 
+These two algorithms form the basis for many lossless compression variants including LZW, LZSS, LZMA and others.

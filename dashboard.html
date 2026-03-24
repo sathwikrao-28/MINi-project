@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Compression <span class="text-gradient">Dashboard</span></h1>
+    <p>Track your data footprint and recent activities.</p>
+</div>
+
+<div class="card history-card">
+    <div class="section-header">
+        <h3>Recent Activity</h3>
+        <button class="secondary-btn" id="refresh-history">Refresh</button>
+    </div>
+
+    <div class="table-container">
+        <table class="premium-table">
+            <thead>
+                <tr>
+                    <th>File/Input</th>
+                    <th>Type</th>
+                    <th>Algorithm</th>
+                    <th>Savings</th>
+                    <th>Time</th>
+                </tr>
+            </thead>
+            <tbody id="history-body">
+                <!-- Data populated via JS -->
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const refreshBtn = document.getElementById('refresh-history');
+    const loadHistory = () => {
+        fetch('/api/history')
+            .then(res => res.json())
+            .then(data => {
+                const body = document.getElementById('history-body');
+                body.innerHTML = data.length ? '' : '<tr><td colspan="5" class="empty">No records found</td></tr>';
+                data.forEach(h => {
+                    body.innerHTML += `
+                        <tr>
+                            <td><strong>${h.filename}</strong></td>
+                            <td><span class="type-badge">${h.type}</span></td>
+                            <td>${h.algo}</td>
+                            <td><span class="highlight">${h.ratio}</span></td>
+                            <td>${h.time}</td>
+                        </tr>
+                    `;
+                });
+            });
+    };
+    refreshBtn.onclick = loadHistory;
+    loadHistory();
+</script>
+<style>
+    .premium-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 1.5rem;
+    }
+
+    .premium-table th {
+        text-align: left;
+        padding: 1rem;
+        color: var(--text-dim);
+        border-bottom: 1px solid var(--border);
+    }
+
+    .premium-table td {
+        padding: 1rem;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.95rem;
+    }
+
+    .type-badge {
+        background: rgba(255, 255, 255, 0.05);
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+    }
+</style>
+{% endblock %}

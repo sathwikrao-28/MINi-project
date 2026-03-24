@@ -1,0 +1,483 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Image <span class="text-gradient">Compression</span></h1>
+    <p>Lossless image compression with real Huffman or LZ77 pixel encoding + algorithm visualization.</p>
+</div>
+
+<div class="workspace-grid h-split">
+    <!-- Left: Upload + Controls -->
+    <div class="card">
+        <h3>Source Image</h3>
+        <div class="img-preview-container" id="source-preview"
+            style="height: 250px; cursor: pointer; border: 2px dashed var(--border);"
+            onclick="document.getElementById('image-upload').click()">
+            <div class="empty-state">
+                <div class="icon">🖼️</div>
+                <p>Click or Drag Image to Upload</p>
+            </div>
+        </div>
+
+        <div class="control-group" style="margin-top: 1.5rem; margin-bottom: 1.5rem;">
+            <label style="display:block;font-size:0.8rem;color:var(--text-dim);margin-bottom:0.5rem;">SELECT
+                ALGORITHM</label>
+            <div class="algo-pill-selector">
+                <button class="pill active" data-algo="huffman">🌳 Huffman</button>
+                <button class="pill" data-algo="lz">🔁 LZ77</button>
+            </div>
+            <p id="algo-hint" style="font-size:0.75rem;color:var(--primary);margin-top:0.5rem;">
+                🌳 Huffman: Frequency-based encoding on raw pixels → lossless PNG output.
+            </p>
+        </div>
+
+        <input type="file" id="image-upload" accept="image/*" hidden>
+        <button id="img-compress-btn" class="primary-btn" style="width:100%;" disabled>
+            ▶ Compress Image
+        </button>
+    </div>
+
+    <!-- Right: Results -->
+    <div class="card">
+        <h3>Compression Metrics</h3>
+        <div class="stats-grid" id="img-stats-container"
+            style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1.5rem 0;">
+            <div class="stat-item">
+                <span class="stat-label">Original</span>
+                <span id="img-orig" class="stat-value" style="font-size:1.2rem;">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Compressed</span>
+                <span id="img-comp" class="stat-value" style="font-size:1.2rem;">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Ratio</span>
+                <span id="img-ratio" class="stat-value highlight" style="font-size:1.2rem;">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Time</span>
+                <span id="img-time" class="stat-value" style="font-size:1.2rem;">-</span>
+            </div>
+        </div>
+        <div id="img-size-badge" style="font-size:0.8rem;color:#94a3b8;margin-bottom:0.8rem;"></div>
+
+        <div class="img-preview-container" id="result-preview" style="height:180px;">
+            <div class="empty-state">Result preview appears here</div>
+        </div>
+
+        <button id="image-download-btn" class="secondary-btn" style="display:none; width:100%; margin-top:1.5rem;">⬇
+            Download Compressed Image</button>
+    </div>
+</div>
+
+<!-- Visualization Card -->
+<div class="card viz-card" id="img-viz-container" style="margin-top:2rem; display:none;">
+    <div class="viz-header">
+        <h3 id="img-viz-title">Algorithm Visualization</h3>
+        <p id="img-viz-desc" style="color:var(--text-dim);font-size:0.9rem;">Visual representation of the compression
+            model.</p>
+    </div>
+
+    <!-- Tabs for Huffman -->
+    <div id="img-viz-tabs" style="display:none; gap:0.5rem; margin-top:1rem; flex-wrap:wrap;" class="viz-tabs-row">
+        <button class="img-viz-tab active" data-tab="tree">🌳 Huffman Tree</button>
+        <button class="img-viz-tab" data-tab="codes">📊 Code Table</button>
+    </div>
+
+    <!-- Huffman Tree Panel -->
+    <div id="img-panel-tree">
+        <div id="img-canvas" style="min-height:300px;overflow:auto;margin-top:1rem;"></div>
+    </div>
+    <!-- Huffman Code Table Panel -->
+    <div id="img-panel-codes" style="display:none;margin-top:1rem;">
+        <div id="img-codes-table"></div>
+    </div>
+    <!-- LZ77 Panel -->
+    <div id="img-panel-lz" style="display:none;margin-top:1rem;">
+        <div id="img-lz-canvas"></div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/visualization.js') }}"></script>
+<script>
+    (function () {
+        const imageInput = document.getElementById('image-upload');
+        const compressBtn = document.getElementById('img-compress-btn');
+        const sourcePreview = document.getElementById('source-preview');
+        let currentFile = null;
+
+        // Drag-drop on source preview
+        ['dragover', 'dragleave', 'drop'].forEach(evt => sourcePreview.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); }));
+        sourcePreview.addEventListener('dragover', () => sourcePreview.style.borderColor = 'var(--primary)');
+        sourcePreview.addEventListener('dragleave', () => sourcePreview.style.borderColor = 'var(--border)');
+        sourcePreview.addEventListener('drop', e => {
+            sourcePreview.style.borderColor = 'var(--border)';
+            const f = e.dataTransfer.files[0];
+            if (f && f.type.startsWith('image/')) { currentFile = f; previewFile(f); compressBtn.disabled = false; }
+        });
+
+        imageInput.addEventListener('change', e => {
+            const f = e.target.files[0];
+            if (f) { currentFile = f; previewFile(f); compressBtn.disabled = false; }
+        });
+
+        function previewFile(file) {
+            const reader = new FileReader();
+            reader.onload = re => {
+                sourcePreview.innerHTML = `<img src="${re.target.result}" style="max-height:100%;max-width:100%;object-fit:contain;">`;
+                sourcePreview.style.border = '1px solid var(--border)';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Algorithm pills
+        const pills = document.querySelectorAll('.pill');
+        const hint = document.getElementById('algo-hint');
+        pills.forEach(p => {
+            p.addEventListener('click', () => {
+                pills.forEach(pp => pp.classList.remove('active'));
+                p.classList.add('active');
+                const algo = p.dataset.algo;
+                if (algo === 'huffman') hint.textContent = '🌳 Huffman: Frequency-based encoding on raw pixels → lossless PNG output.';
+                else if (algo === 'lz') hint.textContent = '🔁 LZ77: Sliding-window pattern matching on raw pixels → lossless PNG output.';
+            });
+        });
+
+        // Compress
+        compressBtn.addEventListener('click', async () => {
+            if (!currentFile) { alert('Please upload an image first.'); return; }
+            const algo = document.querySelector('.pill.active').dataset.algo;
+
+            const formData = new FormData();
+            formData.append('image', currentFile);
+            formData.append('algorithm', algo);
+
+            compressBtn.disabled = true;
+            compressBtn.textContent = '⏳ Compressing…';
+            document.getElementById('result-preview').innerHTML = '<div class="empty-state"><div class="loader"></div><p>Processing pixels…</p></div>';
+
+            try {
+                const response = await fetch('/api/compress/image', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (data.error) { alert(data.error); return; }
+
+                // Stats
+                document.getElementById('img-orig').textContent = formatBytes(data.original_size);
+                document.getElementById('img-comp').textContent = formatBytes(data.compressed_size);
+                document.getElementById('img-ratio').textContent = data.ratio;
+                document.getElementById('img-time').textContent = data.time;
+                if (data.img_size) {
+                    document.getElementById('img-size-badge').textContent = `Dimensions: ${data.img_size}px`;
+                }
+
+                // Show original extension badge
+                const ext = data.orig_ext || currentFile.name.substring(currentFile.name.lastIndexOf('.'));
+                document.getElementById('img-size-badge').innerHTML += ` | Format: <strong>${ext.toUpperCase()}</strong>`;
+
+                // Result preview (Visibility Proof)
+                document.getElementById('result-preview').innerHTML =
+                    `<img src="${data.view_url}" style="max-height:100%;max-width:100%;object-fit:contain; border-radius:4px; border:1px solid var(--border);">`;
+
+                // Main Download: Compressed Archive (.ZIP for OS visibility)
+                const dwnBtn = document.getElementById('image-download-btn');
+                dwnBtn.style.display = 'block';
+                const fname = "compressed_" + currentFile.name + ".zip"; // Explicit ZIP extension
+                dwnBtn.innerHTML = `⬇ Download Compressed Image (.zip)`;
+                dwnBtn.onclick = () => {
+                    const a = document.createElement('a');
+                    a.href = data.download_url;
+                    a.download = fname;
+                    a.click();
+                };
+
+                // WOW Factor: "Verify Original"
+                let verifyBtn = document.getElementById('img-verify-btn');
+                if (!verifyBtn) {
+                    verifyBtn = document.createElement('button');
+                    verifyBtn.id = 'img-verify-btn';
+                    verifyBtn.className = 'primary-btn';
+                    verifyBtn.style.marginTop = '1rem';
+                    verifyBtn.style.width = '100%';
+                    verifyBtn.style.background = 'linear-gradient(135deg, #10b981, #059669)';
+                    dwnBtn.parentNode.appendChild(verifyBtn);
+                }
+                verifyBtn.innerHTML = `💎 Verify & Download Original (${ext.toUpperCase()})`;
+                verifyBtn.onclick = async () => {
+                    const archiveResp = await fetch(data.download_url);
+                    const blob = await archiveResp.blob();
+                    const vForm = new FormData();
+                    vForm.append('file', blob, fname);
+                    const restoredResp = await fetch('/api/decompress', { method: 'POST', body: vForm });
+                    const restoredBlob = await restoredResp.blob();
+                    const url = window.URL.createObjectURL(restoredBlob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = "restored_" + currentFile.name;
+                    a.click();
+                };
+
+                // Visualization
+                showImgVisualization(data, algo);
+
+            } catch (err) {
+                console.error(err);
+                alert('Image compression failed. Please try again.');
+            } finally {
+                compressBtn.disabled = false;
+                compressBtn.textContent = '▶ Compress Image';
+            }
+        });
+
+        /* ---- Visualization ---- */
+        function showImgVisualization(data, algo) {
+            const vizCard = document.getElementById('img-viz-container');
+            const tabs = document.getElementById('img-viz-tabs');
+            const panelTree = document.getElementById('img-panel-tree');
+            const panelCodes = document.getElementById('img-panel-codes');
+            const panelLz = document.getElementById('img-panel-lz');
+
+            [panelTree, panelCodes, panelLz].forEach(p => p.style.display = 'none');
+            tabs.style.display = 'none';
+            vizCard.style.display = 'block';
+
+            if (algo === 'huffman' && data.tree) {
+                document.getElementById('img-viz-title').textContent = '🌳 Huffman Tree (Pixel Byte Frequencies)';
+                document.getElementById('img-viz-desc').textContent =
+                    'Tree built from raw pixel byte frequencies. Leaf nodes = pixel byte values. Left=0, Right=1.';
+                tabs.style.display = 'flex';
+                panelTree.style.display = 'block';
+
+                document.getElementById('img-canvas').innerHTML = '';
+                drawHuffmanTree(data.tree, 'img-canvas');
+
+                if (Array.isArray(data.codes)) {
+                    renderCodesTable(data.codes, 'img-codes-table');
+                }
+
+                document.querySelectorAll('.img-viz-tab').forEach(t => {
+                    t.onclick = () => {
+                        document.querySelectorAll('.img-viz-tab').forEach(x => x.classList.remove('active'));
+                        t.classList.add('active');
+                        panelTree.style.display = t.dataset.tab === 'tree' ? 'block' : 'none';
+                        panelCodes.style.display = t.dataset.tab === 'codes' ? 'block' : 'none';
+                    };
+                });
+
+            } else if (algo === 'lz' && Array.isArray(data.codes)) {
+                document.getElementById('img-viz-title').textContent = '🔁 LZ77 Tokens (Pixel Byte Stream)';
+                document.getElementById('img-viz-desc').textContent =
+                    'Tokens generated from the raw pixel byte stream. Green = back-reference, Pink = literal pixel byte.';
+                panelLz.style.display = 'block';
+                renderLZTokens(data.codes, 'img-lz-canvas');
+            }
+        }
+
+        /* ---- Huffman Tree D3 ---- */
+        function drawHuffmanTree(treeData, containerId) {
+            const container = document.getElementById(containerId);
+            const width = Math.max(container.offsetWidth || 800, 800);
+            const height = 520;
+
+            const svg = d3.select('#' + containerId)
+                .append('svg').attr('width', '100%').attr('height', height)
+                .attr('viewBox', `0 0 ${width} ${height}`)
+                .call(d3.zoom().scaleExtent([0.3, 3]).on('zoom', e => g.attr('transform', e.transform)))
+                .append('g');
+
+            const g = svg.append('g').attr('transform', 'translate(0,50)');
+            const treeLayout = d3.tree().size([width - 60, height - 140]);
+            const root = d3.hierarchy(treeData, d => {
+                const ch = [];
+                if (d.left) ch.push(d.left);
+                if (d.right) ch.push(d.right);
+                return ch.length ? ch : null;
+            });
+            treeLayout(root);
+
+            g.selectAll('.link').data(root.links()).enter().append('path')
+                .style('stroke', 'rgba(139,92,246,0.4)').style('fill', 'none').style('stroke-width', '1.5px')
+                .attr('d', d3.linkVertical().x(d => d.x).y(d => d.y));
+
+            g.selectAll('.edge-lbl').data(root.links()).enter().append('text')
+                .attr('x', d => (d.source.x + d.target.x) / 2)
+                .attr('y', d => (d.source.y + d.target.y) / 2)
+                .style('fill', '#a78bfa').style('font-size', '9px').style('font-weight', 'bold').style('text-anchor', 'middle')
+                .text(d => d.source.data.left === d.target.data ? '0' : '1');
+
+            const node = g.selectAll('.node').data(root.descendants()).enter().append('g')
+                .attr('transform', d => `translate(${d.x},${d.y})`);
+
+            const isLeaf = d => d.data.char !== null && d.data.char !== undefined;
+            node.append('circle')
+                .attr('r', d => isLeaf(d) ? 12 : 8)
+                .style('fill', d => isLeaf(d) ? '#10b981' : '#7c3aed')
+                .style('stroke', d => isLeaf(d) ? '#d1fae5' : '#c4b5fd')
+                .style('stroke-width', '2px')
+                .style('filter', 'drop-shadow(0 0 6px rgba(139,92,246,0.5))');
+
+            node.append('text')
+                .attr('dy', '.35em').attr('y', d => d.children ? -20 : 20)
+                .style('text-anchor', 'middle').style('fill', '#e2e8f0').style('font-size', '9px')
+                .text(d => {
+                    if (isLeaf(d)) {
+                        const c = Number(d.data.char);
+                        return `0x${c.toString(16).toUpperCase().padStart(2, '0')}`;
+                    }
+                    return `f:${d.data.freq}`;
+                });
+
+            node.append('title').text(d => `byte: ${d.data.char ?? 'internal'} | freq: ${d.data.freq}`);
+        }
+
+        /* ---- Huffman Code Table ---- */
+        function renderCodesTable(codes, containerId) {
+            const el = document.getElementById(containerId);
+            let html = `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:0.85rem;">
+            <thead><tr style="border-bottom:1px solid var(--border);">
+                <th style="padding:8px 12px;text-align:left;color:var(--text-dim);">Byte (hex)</th>
+                <th style="padding:8px 12px;text-align:left;color:var(--text-dim);">Pixel Value</th>
+                <th style="padding:8px 12px;text-align:left;color:var(--text-dim);">Huffman Code</th>
+                <th style="padding:8px 12px;text-align:right;color:var(--text-dim);">Bits</th>
+            </tr></thead><tbody>`;
+
+            codes.forEach(([byte, code]) => {
+                const b = Number(byte);
+                const barW = Math.min(100, Math.round((code.length / 20) * 100));
+                html += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+                <td style="padding:6px 12px;color:#a78bfa;font-family:monospace;">0x${b.toString(16).toUpperCase().padStart(2, '0')}</td>
+                <td style="padding:6px 12px;">
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <div style="width:16px;height:16px;border-radius:3px;background:rgb(${b},${b},${b});border:1px solid #334155;"></div>
+                        <span style="color:#94a3b8;">${b}</span>
+                    </div>
+                </td>
+                <td style="padding:6px 12px;">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <div style="height:8px;width:${barW}%;background:linear-gradient(90deg,#7c3aed,#10b981);border-radius:4px;min-width:4px;"></div>
+                        <code style="font-size:0.72rem;color:#a78bfa;word-break:break-all;">${code}</code>
+                    </div>
+                </td>
+                <td style="padding:6px 12px;text-align:right;color:#64748b;">${code.length}</td>
+            </tr>`;
+            });
+            html += `</tbody></table></div>
+        <p style="font-size:0.75rem;color:var(--text-dim);margin-top:1rem;">Pixel swatch shows the greyscale value of each byte. Sorted by bit length.</p>`;
+            el.innerHTML = html;
+        }
+
+        /* ---- LZ77 Token Visualization ---- */
+        function renderLZTokens(tokens, containerId) {
+            const el = document.getElementById(containerId);
+            const literals = tokens.filter(t => t.offset === 0 && t.length === 0).length;
+            const matches = tokens.length - literals;
+
+            let html = `<div style="display:flex;gap:2rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+            <div class="stat-item" style="flex:1;min-width:100px;"><span class="stat-label">Tokens Shown</span><span class="stat-value">${tokens.length}</span></div>
+            <div class="stat-item" style="flex:1;min-width:100px;"><span class="stat-label">Literals</span><span class="stat-value" style="color:#ec4899;">${literals}</span></div>
+            <div class="stat-item" style="flex:1;min-width:100px;"><span class="stat-label">Back-References</span><span class="stat-value" style="color:#10b981;">${matches}</span></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:1.5rem;">`;
+
+            tokens.forEach(t => {
+                const isLit = t.offset === 0 && t.length === 0;
+                const b = t.char;
+                html += `<div title="${isLit ? `Literal byte=${b}` : `Match offset=${t.offset} len=${t.length} next=${b}`}"
+                style="width:28px;height:28px;border-radius:6px;cursor:default;
+                       background:${isLit ? 'rgba(236,72,153,0.18)' : 'rgba(16,185,129,0.18)'};
+                       border:1px solid ${isLit ? '#ec4899' : '#10b981'};
+                       box-shadow:inset 0 0 0 2px rgba(${b},${b},${b},0.3);">
+            </div>`;
+            });
+
+            html += `</div>
+        <p style="font-size:0.75rem;color:var(--text-dim);margin-bottom:1rem;">🟣 Pink = Literal pixel &nbsp;|&nbsp; 🟢 Green = Back-reference (repeated pattern)</p>
+        <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+            <thead><tr style="border-bottom:1px solid var(--border);">
+                <th style="padding:8px;text-align:left;color:var(--text-dim);">#</th>
+                <th style="padding:8px;text-align:left;color:var(--text-dim);">Type</th>
+                <th style="padding:8px;text-align:left;color:var(--text-dim);">Offset</th>
+                <th style="padding:8px;text-align:left;color:var(--text-dim);">Length</th>
+                <th style="padding:8px;text-align:left;color:var(--text-dim);">Pixel</th>
+                <th style="padding:8px;text-align:left;color:var(--text-dim);">Swatch</th>
+            </tr></thead><tbody>`;
+
+            tokens.forEach((t, i) => {
+                const isLit = t.offset === 0 && t.length === 0;
+                const b = t.char;
+                html += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+                <td style="padding:6px 8px;color:#64748b;">${i + 1}</td>
+                <td style="padding:6px 8px;"><span style="font-size:0.7rem;padding:2px 6px;border-radius:4px;
+                    background:${isLit ? 'rgba(236,72,153,0.15)' : 'rgba(16,185,129,0.15)'};
+                    color:${isLit ? '#f472b6' : '#34d399'};">${isLit ? 'Literal' : 'Match'}</span></td>
+                <td style="padding:6px 8px;color:#94a3b8;">${t.offset}</td>
+                <td style="padding:6px 8px;color:#94a3b8;">${t.length}</td>
+                <td style="padding:6px 8px;color:#a78bfa;font-family:monospace;">0x${b.toString(16).toUpperCase().padStart(2, '0')} (${b})</td>
+                <td style="padding:6px 8px;">
+                    <div style="width:20px;height:20px;border-radius:4px;background:rgb(${b},${b},${b});border:1px solid #334155;"></div>
+                </td>
+            </tr>`;
+            });
+
+            html += `</tbody></table></div>
+        <p style="font-size:0.75rem;color:var(--text-dim);margin-top:1rem;">Showing first ${tokens.length} tokens from the LZ77 pixel byte stream.</p>`;
+            el.innerHTML = html;
+        }
+
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024, sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(decimals)) + ' ' + sizes[i];
+        }
+    })();
+</script>
+
+<style>
+    .viz-tabs-row {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 1rem;
+        flex-wrap: wrap;
+    }
+
+    .viz-tab,
+    .img-viz-tab {
+        padding: 0.4rem 1.1rem;
+        border-radius: 2rem;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--border);
+        color: var(--text-dim);
+        cursor: pointer;
+        font-size: 0.82rem;
+        transition: all 0.2s;
+    }
+
+    .viz-tab.active,
+    .img-viz-tab.active,
+    .viz-tab:hover,
+    .img-viz-tab:hover {
+        background: rgba(124, 58, 237, 0.2);
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+
+    .loader {
+        width: 32px;
+        height: 32px;
+        border: 3px solid rgba(124, 58, 237, 0.3);
+        border-top-color: var(--primary);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+        margin: 0 auto 1rem;
+    }
+
+    @keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+</style>
+{% endblock %}

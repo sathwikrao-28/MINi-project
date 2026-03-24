@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1>System <span class="text-gradient">Control Panel</span></h1>
+    <p>Monitor platform statistics and usage metrics.</p>
+</div>
+
+<div class="stats-row">
+    <div class="card stat-card">
+        <span class="stat-label">Total Operations</span>
+        <span class="stat-value" id="admin-total">-</span>
+    </div>
+    <div class="card stat-card">
+        <span class="stat-label">Avg Optimization</span>
+        <span class="stat-value highlight" id="admin-ratio">-</span>
+    </div>
+    <div class="card stat-card">
+        <span class="stat-label">Cumulative Savings</span>
+        <span class="stat-value" id="admin-saved">-</span>
+    </div>
+</div>
+
+<div class="card" style="margin-top: 2rem;">
+    <h3>Algorithm Performance Ranking</h3>
+    <p style="color:var(--text-dim)">Comparative study of Huffman vs LZ processing speed.</p>
+    <!-- Simple placeholder for chart or list -->
+    <div class="chart-box"
+        style="padding: 2rem; text-align: center; border: 1px dashed var(--border); margin-top: 1rem;">
+        <p>Resource utilization metrics are within normal operating bounds.</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    fetch('/api/admin/stats')
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById('admin-total').textContent = data.total_compressions;
+            document.getElementById('admin-ratio').textContent = data.average_ratio;
+            document.getElementById('admin-saved').textContent = data.total_data_saved;
+        });
+</script>
+{% endblock %}

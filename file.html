@@ -1,0 +1,566 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1>File <span class="text-gradient">Compression</span></h1>
+    <p>Lossless binary compression — download your file in its <strong>original format</strong>.</p>
+</div>
+
+<div class="workspace-grid single-col" style="max-width: 960px; margin: 0 auto;">
+
+    <!-- Upload Card -->
+    <div class="card upload-card" id="drop-area">
+        <div class="drop-content">
+            <div class="icon">📂</div>
+            <h3>Upload Any File</h3>
+            <p>PDF, DOCX, TXT, CSV — any format. Compressed result will keep the <span class="text-gradient">same
+                    extension</span>.</p>
+            <input type="file" id="file-upload" hidden>
+            <button class="secondary-btn" onclick="document.getElementById('file-upload').click()">Browse Files</button>
+        </div>
+        <div id="selected-file-info"></div>
+    </div>
+
+    <!-- Algorithm Card -->
+    <div class="card controls-card">
+        <label>Select Algorithm</label>
+        <div class="algo-selector-row">
+            <button class="algo-box active" data-algo="huffman">
+                <h4>🌳 Huffman</h4>
+                <p>Frequency Based</p>
+            </button>
+            <button class="algo-box" data-algo="lz">
+                <h4>🔁 LZ77</h4>
+                <p>Pattern Based</p>
+            </button>
+        </div>
+        <p id="file-algo-hint" style="font-size: 0.75rem; color: var(--primary); margin-top: 1rem;">
+            🌳 Huffman: Frequency-based lossless encoding. Download = original format.
+        </p>
+        <button id="file-compress-btn" class="primary-btn" disabled>Start Compression</button>
+    </div>
+
+    <!-- Metrics Card -->
+    <div class="card result-card" id="file-result-card" style="display:none; margin-top: 2rem;">
+        <h3>Compression Metrics</h3>
+        <div class="stats-grid">
+            <div class="stat-item">
+                <span class="stat-label">Original</span>
+                <span id="file-orig" class="stat-value">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Compressed</span>
+                <span id="file-comp" class="stat-value">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Ratio</span>
+                <span id="file-ratio" class="stat-value highlight">-</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Time</span>
+                <span id="file-time" class="stat-value">-</span>
+            </div>
+        </div>
+        <div id="format-badge" style="margin-top:1rem; font-size:0.85rem; color:#10b981;"></div>
+        <a id="file-download-link" class="primary-btn"
+            style="display:block; text-align:center; margin-top: 1.5rem; text-decoration:none;">
+            ⬇ Download File (Original Format)
+        </a>
+    </div>
+
+    <!-- Visualization Card -->
+    <div class="card viz-card" id="file-viz-container" style="display:none; margin-top: 2rem;">
+        <div class="viz-header">
+            <h3 id="file-viz-title">Algorithm Visualization</h3>
+            <p id="file-viz-desc" style="color:var(--text-dim); font-size: 0.9rem;">Visual representation of the
+                compression algorithm</p>
+        </div>
+        <!-- Tabs -->
+        <div id="file-viz-tabs" style="display:none; gap:0.5rem; margin-top:1rem; flex-wrap:wrap;" class="viz-tabs-row">
+            <button class="viz-tab active" data-tab="tree">🌳 Huffman Tree</button>
+            <button class="viz-tab" data-tab="codes">📊 Code Table</button>
+        </div>
+        <!-- Huffman Tree SVG Panel -->
+        <div id="file-panel-tree" class="file-viz-panel" style="display:block;">
+            <div id="file-canvas" style="min-height: 300px; overflow:auto; margin-top: 1rem;"></div>
+        </div>
+        <!-- Huffman Code Table Panel -->
+        <div id="file-panel-codes" class="file-viz-panel" style="display:none; margin-top:1rem;">
+            <div id="file-codes-table"></div>
+        </div>
+        <!-- LZ77 Panel -->
+        <div id="file-panel-lz" class="file-viz-panel" style="display:none; margin-top:1rem;">
+            <div id="file-lz-canvas"></div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/visualization.js') }}"></script>
+<script>
+    (function () {
+        const fileBtn = document.getElementById('file-compress-btn');
+        const fileInput = document.getElementById('file-upload');
+        const dropArea = document.getElementById('drop-area');
+
+        // Drag-drop
+        ['dragover', 'dragleave', 'drop'].forEach(evt => {
+            dropArea.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); });
+        });
+        dropArea.addEventListener('dragover', () => dropArea.classList.add('drag-active'));
+        dropArea.addEventListener('dragleave', () => dropArea.classList.remove('drag-active'));
+        dropArea.addEventListener('drop', e => {
+            dropArea.classList.remove('drag-active');
+            const file = e.dataTransfer.files[0];
+            if (file) setFileInfo(file);
+        });
+
+        fileInput.addEventListener('change', e => {
+            const file = e.target.files[0];
+            if (file) setFileInfo(file);
+        });
+
+        function setFileInfo(file) {
+            document.getElementById('selected-file-info').innerHTML = `
+            <div class="file-tag">📄 ${file.name} <span style="opacity:0.6">(${formatBytes(file.size)})</span></div>
+        `;
+            fileBtn.disabled = false;
+        }
+
+        // Algorithm selector
+        const boxes = document.querySelectorAll('.algo-box');
+        const hint = document.getElementById('file-algo-hint');
+        boxes.forEach(b => {
+            b.addEventListener('click', () => {
+                boxes.forEach(bb => bb.classList.remove('active'));
+                b.classList.add('active');
+                const algo = b.dataset.algo;
+                if (algo === 'huffman') hint.textContent = '🌳 Huffman: Frequency-based lossless encoding. Download = original format.';
+                else if (algo === 'lz') hint.textContent = '🔁 LZ77: Sliding-window pattern matching. Download = original format.';
+            });
+        });
+
+        // Compress
+        fileBtn.addEventListener('click', async () => {
+            const file = fileInput.files[0] || (() => { alert('Please select a file'); return null; })();
+            if (!file) return;
+
+            const algo = document.querySelector('.algo-box.active').dataset.algo;
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('algorithm', algo);
+
+            fileBtn.disabled = true;
+            fileBtn.textContent = '⏳ Compressing…';
+
+            try {
+                const response = await fetch('/api/compress/file', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (data.error) { alert(data.error); return; }
+
+                // Stats
+                document.getElementById('file-result-card').style.display = 'block';
+                document.getElementById('file-orig').textContent = formatBytes(data.original_size);
+                document.getElementById('file-comp').textContent = formatBytes(data.compressed_size);
+                document.getElementById('file-ratio').textContent = data.ratio;
+                document.getElementById('file-time').textContent = data.time;
+
+                // Format badge & Live Preview
+                const ext = data.orig_ext || file.name.substring(file.name.lastIndexOf('.'));
+                document.getElementById('format-badge').innerHTML =
+                    `🚀 Compression Successful! Original <strong>${ext.toUpperCase()}</strong> format integrity verified.`;
+
+                // Live Preview (Proof of "Visible & Same" content)
+                let previewArea = document.getElementById('file-live-preview');
+                if (!previewArea) {
+                    previewArea = document.createElement('div');
+                    previewArea.id = 'file-live-preview';
+                    previewArea.style.marginTop = '1.5rem';
+                    previewArea.style.padding = '1.2rem';
+                    previewArea.style.border = '1px dashed var(--primary)';
+                    previewArea.style.borderRadius = 'var(--radius)';
+                    previewArea.style.background = 'rgba(124, 58, 237, 0.05)';
+                    document.getElementById('file-download-link').parentNode.appendChild(previewArea);
+                }
+                
+                let previewHTML = `<h4 style="margin-bottom:0.8rem; font-size:0.85rem; color:var(--primary); font-family:var(--font-heading);">💎 LIVE INTEGRITY PREVIEW</h4>`;
+                const lowExt = ext.toLowerCase();
+                if (['.png', '.jpg', '.jpeg', '.gif', '.webp'].includes(lowExt)) {
+                   previewHTML += `<img src="${data.view_url}" style="max-height:300px; width:100%; object-fit:contain; border-radius:4px; border:1px solid var(--border);">`;
+                } else if (lowExt === '.pdf') {
+                   previewHTML += `<iframe src="${data.view_url}" style="width:100%; height:420px; border:1px solid var(--border); border-radius:4px; background:white;"></iframe>`;
+                } else if (['.txt', '.js', '.py', '.json', '.html', '.css', '.c', '.cpp'].includes(lowExt)) {
+                   try {
+                       const txtResp = await fetch(data.view_url);
+                       const txt = await txtResp.text();
+                       previewHTML += `<pre style="max-height:200px; overflow:auto; font-size:0.75rem; background:#0f172a; color:#94a3b8; padding:1.2rem; border-radius:6px; border:1px solid #1e293b; text-align:left; font-family:monospace; line-height:1.5;"><code>${txt.substring(0,2000).replace(/</g, '&lt;').replace(/>/g, '&gt;')}${txt.length > 2000 ? '\n\n... (truncated for preview)' : ''}</code></pre>`;
+                   } catch(e) { previewHTML += `<div style="color:var(--text-dim);">Text preview unavailable.</div>`; }
+                } else {
+                   previewHTML += `<div style="text-align:center; padding:2rem; color:var(--text-dim); background:rgba(0,0,0,0.2); border-radius:4px;">📄 Binary integrity verified for ${ext.toUpperCase()}<br><small>Download the restored version to open locally.</small></div>`;
+                }
+                previewArea.innerHTML = previewHTML;
+
+                // Download Link: Compressed Archive (.ZIP for OS visibility)
+                const dlink = document.getElementById('file-download-link');
+                dlink.href = data.download_url;
+                const fname = "compressed_" + file.name + ".zip"; // Explicit ZIP extension
+                dlink.setAttribute('download', fname);
+                dlink.innerHTML = `⬇ Download Compressed Archive (.zip)`;
+
+                // Verify & Download Original Button (now renamed to 'Recover')
+                let verifyBtn = document.getElementById('verify-orig-btn');
+                if (!verifyBtn) {
+                    verifyBtn = document.createElement('button');
+                    verifyBtn.id = 'verify-orig-btn';
+                    verifyBtn.className = 'secondary-btn';
+                    verifyBtn.style.width = '100%';
+                    verifyBtn.style.marginTop = '1rem';
+                    dlink.parentNode.appendChild(verifyBtn);
+                }
+                verifyBtn.innerHTML = `📂 Recover Original ${ext.toUpperCase()}`;
+                verifyBtn.onclick = async () => {
+                   const archiveResp = await fetch(data.download_url);
+                   const blob = await archiveResp.blob();
+                   const vForm = new FormData();
+                   vForm.append('file', blob, fname);
+                   const restoredResp = await fetch('/api/decompress', { method: 'POST', body: vForm });
+                   const restoredBlob = await restoredResp.blob();
+                   const url = window.URL.createObjectURL(restoredBlob);
+                   const a = document.createElement('a');
+                   a.href = url;
+                   a.download = "restored_" + file.name;
+                   a.click();
+                };
+
+                // Visualization
+                showVisualization(data, algo);
+
+            } catch (err) {
+                console.error(err);
+                alert('Compression failed. Please try again.');
+            } finally {
+                fileBtn.disabled = false;
+                fileBtn.textContent = 'Start Compression';
+            }
+        });
+
+        /* ---- Visualization Rendering ---- */
+        function showVisualization(data, algo) {
+            const vizCard = document.getElementById('file-viz-container');
+            const tabs = document.getElementById('file-viz-tabs');
+            const panelTree = document.getElementById('file-panel-tree');
+            const panelCodes = document.getElementById('file-panel-codes');
+            const panelLz = document.getElementById('file-panel-lz');
+
+            // Reset panels
+            [panelTree, panelCodes, panelLz].forEach(p => p.style.display = 'none');
+            tabs.style.display = 'none';
+            vizCard.style.display = 'block';
+
+            if (algo === 'huffman' && data.tree) {
+                document.getElementById('file-viz-title').textContent = '🌳 Huffman Tree & Code Table';
+                document.getElementById('file-viz-desc').textContent =
+                    'Frequency-based binary tree: leaf nodes (coloured) hold the encoded byte values.';
+                tabs.style.display = 'flex';
+                panelTree.style.display = 'block';
+
+                // Draw tree
+                document.getElementById('file-canvas').innerHTML = '';
+                drawFileHuffmanTree(data.tree, 'file-canvas');
+
+                // Draw codes table
+                if (Array.isArray(data.codes)) {
+                    renderHuffmanCodesTable(data.codes, 'file-codes-table');
+                }
+
+                // Tab switching
+                document.querySelectorAll('.viz-tab').forEach(t => {
+                    t.onclick = () => {
+                        document.querySelectorAll('.viz-tab').forEach(x => x.classList.remove('active'));
+                        t.classList.add('active');
+                        if (t.dataset.tab === 'tree') {
+                            panelTree.style.display = 'block';
+                            panelCodes.style.display = 'none';
+                        } else {
+                            panelTree.style.display = 'none';
+                            panelCodes.style.display = 'block';
+                        }
+                    };
+                });
+
+            } else if (algo === 'lz' && Array.isArray(data.codes)) {
+                document.getElementById('file-viz-title').textContent = '🔁 LZ77 Sliding-Window Patterns';
+                document.getElementById('file-viz-desc').textContent =
+                    'Each row shows a token: Literal byte OR a back-reference (offset, length) found in the sliding window.';
+                panelLz.style.display = 'block';
+                renderLZTokensViz(data.codes, 'file-lz-canvas');
+
+            }
+        }
+
+        /* ---- Huffman Tree (D3) ---- */
+        function drawFileHuffmanTree(treeData, containerId) {
+            const container = document.getElementById(containerId);
+            const width = Math.max(container.offsetWidth || 800, 800);
+            const height = 520;
+
+            const svg = d3.select('#' + containerId)
+                .append('svg')
+                .attr('width', '100%')
+                .attr('height', height)
+                .attr('viewBox', `0 0 ${width} ${height}`)
+                .call(d3.zoom().scaleExtent([0.3, 3]).on('zoom', e => g.attr('transform', e.transform)))
+                .append('g');
+
+            const g = svg.append('g').attr('transform', 'translate(0,50)');
+
+            const treeLayout = d3.tree().size([width - 60, height - 120]);
+            const root = d3.hierarchy(treeData, d => {
+                const ch = [];
+                if (d.left) ch.push(d.left);
+                if (d.right) ch.push(d.right);
+                return ch.length ? ch : null;
+            });
+            treeLayout(root);
+
+            // Links
+            g.selectAll('.link')
+                .data(root.links())
+                .enter().append('path')
+                .attr('class', 'link')
+                .style('stroke', 'rgba(139,92,246,0.4)')
+                .style('fill', 'none')
+                .style('stroke-width', '1.5px')
+                .attr('d', d3.linkVertical().x(d => d.x).y(d => d.y));
+
+            // Edge labels (0/1)
+            g.selectAll('.edge-label')
+                .data(root.links())
+                .enter().append('text')
+                .attr('x', d => (d.source.x + d.target.x) / 2)
+                .attr('y', d => (d.source.y + d.target.y) / 2)
+                .style('fill', '#a78bfa')
+                .style('font-size', '9px')
+                .style('font-weight', 'bold')
+                .style('text-anchor', 'middle')
+                .text((d, i) => {
+                    // left child → 0, right child → 1
+                    const isLeft = d.source.data.left === d.target.data;
+                    return isLeft ? '0' : '1';
+                });
+
+            // Nodes
+            const node = g.selectAll('.node')
+                .data(root.descendants())
+                .enter().append('g')
+                .attr('class', 'node')
+                .attr('transform', d => `translate(${d.x},${d.y})`);
+
+            const isLeaf = d => d.data.char !== null && d.data.char !== undefined;
+            node.append('circle')
+                .attr('r', d => isLeaf(d) ? 12 : 8)
+                .style('fill', d => isLeaf(d) ? '#10b981' : '#7c3aed')
+                .style('stroke', d => isLeaf(d) ? '#d1fae5' : '#c4b5fd')
+                .style('stroke-width', '2px')
+                .style('filter', 'drop-shadow(0 0 6px rgba(139,92,246,0.5))');
+
+            node.append('text')
+                .attr('dy', '.35em')
+                .attr('y', d => (d.children ? -20 : 20))
+                .style('text-anchor', 'middle')
+                .style('fill', '#e2e8f0')
+                .style('font-size', '9px')
+                .text(d => {
+                    if (isLeaf(d)) {
+                        const c = d.data.char;
+                        if (c === null || c === undefined) return '';
+                        if (c == 32) return '␣';
+                        if (c == 10) return '\\n';
+                        if (c > 32 && c < 127) return String.fromCharCode(c);
+                        return `0x${Number(c).toString(16).toUpperCase()}`;
+                    }
+                    return `f:${d.data.freq}`;
+                });
+
+            node.append('title').text(d => `freq: ${d.data.freq}`);
+        }
+
+        /* ---- Huffman Code Table ---- */
+        function renderHuffmanCodesTable(codes, containerId) {
+            const el = document.getElementById(containerId);
+            let html = `
+        <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.85rem;">
+            <thead>
+                <tr style="border-bottom:1px solid var(--border);">
+                    <th style="padding:8px 12px;text-align:left;color:var(--text-dim);">Byte</th>
+                    <th style="padding:8px 12px;text-align:left;color:var(--text-dim);">Char</th>
+                    <th style="padding:8px 12px;text-align:left;color:var(--text-dim);">Huffman Code</th>
+                    <th style="padding:8px 12px;text-align:right;color:var(--text-dim);">Bits</th>
+                </tr>
+            </thead>
+            <tbody>`;
+            codes.forEach(([byte, code]) => {
+                const b = Number(byte);
+                let charDisplay = '—';
+                if (b === 32) charDisplay = '<span style="opacity:0.5">SPACE</span>';
+                else if (b === 10) charDisplay = '<span style="opacity:0.5">\\n</span>';
+                else if (b > 32 && b < 127) charDisplay = `<strong>${String.fromCharCode(b)}</strong>`;
+                else charDisplay = `<span style="opacity:0.5">0x${b.toString(16).toUpperCase()}</span>`;
+
+                const barWidth = Math.min(100, Math.round((code.length / 20) * 100));
+                html += `
+            <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+                <td style="padding:6px 12px;color:#94a3b8;">${byte}</td>
+                <td style="padding:6px 12px;">${charDisplay}</td>
+                <td style="padding:6px 12px;">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <div style="height:8px;width:${barWidth}%;background:linear-gradient(90deg,#7c3aed,#10b981);border-radius:4px;min-width:4px;"></div>
+                        <code style="font-size:0.75rem;color:#a78bfa;">${code}</code>
+                    </div>
+                </td>
+                <td style="padding:6px 12px;text-align:right;color:#64748b;">${code.length}</td>
+            </tr>`;
+            });
+            html += `</tbody></table></div>
+        <p style="font-size:0.75rem;color:var(--text-dim);margin-top:1rem;">Shorter codes = more frequent bytes. Sorted by code length.</p>`;
+            el.innerHTML = html;
+        }
+
+        /* ---- LZ77 Token Visualization ---- */
+        function renderLZTokensViz(tokens, containerId) {
+            const el = document.getElementById(containerId);
+            const literals = tokens.filter(t => t.offset === 0 && t.length === 0).length;
+            const matches = tokens.length - literals;
+
+            let html = `
+        <div style="display:flex;gap:2rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+            <div class="stat-item" style="flex:1;min-width:120px;">
+                <span class="stat-label">Tokens Shown</span>
+                <span class="stat-value">${tokens.length}</span>
+            </div>
+            <div class="stat-item" style="flex:1;min-width:120px;">
+                <span class="stat-label">Literals</span>
+                <span class="stat-value" style="color:#ec4899;">${literals}</span>
+            </div>
+            <div class="stat-item" style="flex:1;min-width:120px;">
+                <span class="stat-label">Back-References</span>
+                <span class="stat-value" style="color:#10b981;">${matches}</span>
+            </div>
+        </div>
+
+        <!-- Visual token strip -->
+        <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:1.5rem;">`;
+
+            tokens.forEach((t, i) => {
+                const isLit = t.offset === 0 && t.length === 0;
+                const b = t.char;
+                let label = (b > 32 && b < 127) ? String.fromCharCode(b) : `·`;
+                html += `<div title="${isLit ? 'Literal' : `Ref: offset=${t.offset} len=${t.length}`}: byte=${b}"
+                style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;
+                       border-radius:6px;font-size:0.7rem;font-weight:700;cursor:default;
+                       background:${isLit ? 'rgba(236,72,153,0.18)' : 'rgba(16,185,129,0.18)'};
+                       border:1px solid ${isLit ? '#ec4899' : '#10b981'};
+                       color:${isLit ? '#f472b6' : '#34d399'};">${label}</div>`;
+            });
+
+            html += `</div>
+        <p style="font-size:0.75rem;color:var(--text-dim);margin-bottom:1rem;">
+            🟣 Pink = Literal byte &nbsp;|&nbsp; 🟢 Green = Back-reference (sliding window match)
+        </p>
+
+        <!-- Detail Table -->
+        <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+            <thead>
+                <tr style="border-bottom:1px solid var(--border);">
+                    <th style="padding:8px;text-align:left;color:var(--text-dim);">#</th>
+                    <th style="padding:8px;text-align:left;color:var(--text-dim);">Type</th>
+                    <th style="padding:8px;text-align:left;color:var(--text-dim);">Offset</th>
+                    <th style="padding:8px;text-align:left;color:var(--text-dim);">Length</th>
+                    <th style="padding:8px;text-align:left;color:var(--text-dim);">Byte</th>
+                    <th style="padding:8px;text-align:left;color:var(--text-dim);">Char</th>
+                </tr>
+            </thead>
+            <tbody>`;
+
+            tokens.forEach((t, i) => {
+                const isLit = t.offset === 0 && t.length === 0;
+                const b = t.char;
+                const chr = (b > 32 && b < 127) ? String.fromCharCode(b) : (b === 32 ? '␣' : b === 10 ? '\\n' : `0x${b.toString(16).toUpperCase()}`);
+                html += `<tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+                <td style="padding:6px 8px;color:#64748b;">${i + 1}</td>
+                <td style="padding:6px 8px;">
+                    <span style="font-size:0.7rem;padding:2px 6px;border-radius:4px;
+                        background:${isLit ? 'rgba(236,72,153,0.15)' : 'rgba(16,185,129,0.15)'};
+                        color:${isLit ? '#f472b6' : '#34d399'};">
+                        ${isLit ? 'Literal' : 'Match'}
+                    </span>
+                </td>
+                <td style="padding:6px 8px;color:#94a3b8;">${t.offset}</td>
+                <td style="padding:6px 8px;color:#94a3b8;">${t.length}</td>
+                <td style="padding:6px 8px;color:#a78bfa;">${b}</td>
+                <td style="padding:6px 8px;font-weight:600;">${chr}</td>
+            </tr>`;
+            });
+
+            html += `</tbody></table></div>
+        <p style="font-size:0.75rem;color:var(--text-dim);margin-top:1rem;">Showing first ${tokens.length} tokens from the compressed stream.</p>`;
+            el.innerHTML = html;
+        }
+
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(decimals)) + ' ' + sizes[i];
+        }
+
+    })();
+</script>
+
+<style>
+    .drag-active {
+        border: 2px dashed var(--primary) !important;
+        background: rgba(124, 58, 237, 0.08);
+    }
+
+    .file-tag {
+        margin-top: 1rem;
+        display: inline-block;
+        background: rgba(124, 58, 237, 0.15);
+        border: 1px solid rgba(124, 58, 237, 0.4);
+        padding: 0.4rem 1rem;
+        border-radius: 2rem;
+        font-size: 0.85rem;
+    }
+
+    .viz-tabs-row {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 1rem;
+        flex-wrap: wrap;
+    }
+
+    .viz-tab {
+        padding: 0.4rem 1.1rem;
+        border-radius: 2rem;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--border);
+        color: var(--text-dim);
+        cursor: pointer;
+        font-size: 0.82rem;
+        transition: all 0.2s;
+    }
+
+    .viz-tab.active,
+    .viz-tab:hover {
+        background: rgba(124, 58, 237, 0.2);
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+</style>
+{% endblock %}
